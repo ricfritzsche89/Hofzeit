@@ -18,7 +18,7 @@ Das Design basiert auf dem bestätigten „Abendlicht“-Entwurf: dunkler Kopfbe
 
 ## Anmeldung
 
-Die Familie meldet sich mit **Name und PIN** an. Beim allerersten Login gilt für jede Person die **Start-PIN `1234`**. Danach muss sofort eine eigene PIN mit **6 bis 12 Ziffern** zweimal eingegeben werden. Vor diesem Wechsel gibt die Datenbank keine Familiendaten frei. Nach dem Wechsel funktioniert `1234` für dieses Konto nicht mehr.
+Die Familie meldet sich mit **Name und PIN** an. Beim allerersten Login gilt für jede Person die **Start-PIN `1234`**. Danach muss sofort eine eigene PIN mit **4 bis 12 Ziffern** zweimal eingegeben werden. Vor diesem Wechsel gibt die Datenbank keine Familiendaten frei. Nach dem Wechsel funktioniert `1234` für dieses Konto nicht mehr.
 
 Die Start-PIN ist absichtlich einfach und allen bekannt. Deshalb sollen alle sechs Personen ihren Erstlogin selbst zeitnah abschließen. Die eigene PIN bitte niemandem mitteilen. PINs und das Supabase-Verwaltungspasswort gehören niemals ins Repository.
 

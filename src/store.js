@@ -1,3 +1,4 @@
+import { isValidOwnPin } from "../supabase/functions/hofzeit-access/pin-policy.js";
 import { createClient } from "@supabase/supabase-js";
 import { seedState, applyCommand, person } from "./domain.js";
 import { SUPABASE_URL, SUPABASE_KEY } from "./config.js";
@@ -145,8 +146,10 @@ export async function login(name, pin) {
   await loadAccess();
 }
 export async function setPin(pin) {
-  if (!/^\d{6,12}$/.test(pin))
-    throw new Error("Bitte 6 bis 12 Ziffern eingeben.");
+  if (!isValidOwnPin(pin))
+    throw new Error(
+      "Bitte 4 bis 12 Ziffern wählen. Die Start-PIN 1234 darf nicht übernommen werden.",
+    );
   const result = await accessCall({ action: "set-pin", pin });
   const { error } = await client.auth.setSession({
     access_token: result.session.access_token,

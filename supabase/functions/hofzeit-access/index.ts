@@ -1,3 +1,4 @@
+import { isValidOwnPin } from "./pin-policy.js";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const url = Deno.env.get("SUPABASE_URL")!;
@@ -183,9 +184,12 @@ Deno.serve(async (req) => {
     }
     if (body.action === "set-pin") {
       const pin = String(body.pin || "");
-      if (!/^\d{6,12}$/.test(pin))
+      if (!isValidOwnPin(pin))
         return reply(
-          { error: "Bitte eine eigene PIN mit 6 bis 12 Ziffern wählen." },
+          {
+            error:
+              "Bitte eine eigene PIN mit 4 bis 12 Ziffern wählen. Die Start-PIN 1234 darf nicht übernommen werden.",
+          },
           400,
         );
       const authorization = req.headers.get("authorization") || "";
