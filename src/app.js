@@ -1,4 +1,6 @@
 import "./style.css";
+import "./week-style.css";
+import { personDay, WEEK_MEMBER_ORDER } from "./weekly-plan.js";
 import * as db from "./store.js";
 import {
   MEMBERS,
@@ -90,6 +92,8 @@ let route = location.hash.slice(1) || "overview",
   selectedDay = dayKey(),
   month = selectedDay.slice(0, 7),
   calendarPerson = "all",
+  calendarView = "week",
+  overviewWeek = monday(dayKey()),
   taskFilter = "open",
   shiftWeek = monday(dayKey()),
   busy = false,
@@ -149,7 +153,7 @@ function eventCard(e) {
 function notice() {
   if (db.mode === "demo")
     return `<div class="notice"><span><strong>Demo-Modus</strong> · Beispieldaten, nur in diesem Browser gespeichert.</span><button class="text-btn" data-action="demo-info">Details</button></div>`;
-  return `<div class="notice live"><span>${navigator.onLine ? "Gemeinsam verbunden" : "Offline – Stand kann veraltet sein"}</span><button class="text-btn" data-action="refresh">${icon("refresh")} Aktualisieren</button></div>`;
+  return `<div class="sync-bar"><span>${navigator.onLine ? "Gemeinsam verbunden" : "Offline – Stand kann veraltet sein"}</span><button class="text-btn" data-action="refresh">${icon("refresh")} Aktualisieren</button></div>`;
 }
 function nav() {
   return `<nav class="bottom-nav" aria-label="Hauptnavigation">${[
@@ -165,72 +169,101 @@ function nav() {
     .join("")}</nav>`;
 }
 function header(welcome = false) {
-  const today = dayKey(),
-    label =
-      {
-        overview: `${new Date().getHours() < 11 ? "Guten Morgen" : new Date().getHours() < 18 ? "Hallo" : "Guten Abend"}, ${person(db.actor)?.name || ""}`,
-        calendar: "Unser Kalender",
-        tasks: "Unsere Aufgaben",
-        shifts: "Schichten planen",
-        family: "Unsere Familie",
-        shopping: "Gemeinsam einkaufen",
-        waste: "Abfallkalender",
-        approvals: "Vorschläge prüfen",
-        more: "Alles an einem Ort",
-        settings: "Einstellungen",
-      }[route] || "Unser Grundstück";
-  return `<header class="header"><div class="header-top"><a class="wordmark" href="#overview">Hofzeit</a>${welcome ? '<span class="view-label">Unser Grundstück.</span>' : `<div class="header-tools">${db.mode === "demo" ? `<label class="profile-label"><span>Demo-Ansicht</span><select id="person-switch" aria-label="Demo-Person wechseln">${MEMBERS.map((m) => `<option value="${m.id}" ${m.id === db.actor ? "selected" : ""}>${m.name}</option>`).join("")}</select></label>` : `<span class="profile-label">${avatar(db.actor)} ${esc(person(db.actor)?.name)}</span>`}<button class="icon-btn" data-action="logout" aria-label="${db.mode === "demo" ? "Demo verlassen" : "Abmelden"}">${icon("logout")}</button></div>`}</div><div class="header-sub"><div><h1>${welcome ? "Ein guter Plan. Für uns alle." : esc(label)}</h1><p>${welcome ? "Familie, Haus und Grundstück gemeinsam organisieren." : esc(fmtDay(today, { weekday: "long", year: undefined }))}</p></div><div class="date-tile" aria-hidden="true"><span>${fmtDay(today, { weekday: "short", day: undefined, month: undefined }).replace(".", "").toUpperCase()}</span><strong>${Number(today.slice(8))}</strong></div></div></header>`;
+  const label =
+    {
+      overview: "Unser Wochenplan",
+      calendar: "Kalender",
+      tasks: "Aufgaben",
+      shifts: "Schichten planen",
+      family: "Unsere Familie",
+      shopping: "Einkaufsliste",
+      waste: "Abfallkalender",
+      approvals: "Kinderfreigaben",
+      more: "Mehr",
+      settings: "Einstellungen",
+    }[route] || "Unser Grundstück";
+  return `<header class="header header-compact ${welcome ? "header-welcome" : ""}"><div class="header-top"><a class="wordmark" href="#overview">Hofzeit</a>${welcome ? '<span class="view-label">Unser Grundstück.</span>' : `<div class="header-tools">${db.mode === "demo" ? `<label class="profile-label"><span>Demo</span><select id="person-switch" aria-label="Demo-Person wechseln">${MEMBERS.map((m) => `<option value="${m.id}" ${m.id === db.actor ? "selected" : ""}>${m.name}</option>`).join("")}</select></label>` : `<span class="profile-label">${esc(person(db.actor)?.name)}</span>`}<button class="icon-btn" data-action="logout" aria-label="${db.mode === "demo" ? "Demo verlassen" : "Abmelden"}">${icon("logout")}</button></div>`}</div><div class="header-context"><h1>${welcome ? "Ein Plan für uns alle." : label}</h1><span>${esc(fmtDay(dayKey(), { weekday: "short" }))}</span></div></header>`;
+}
+function compactInvitations() {
+  const pending = myPending(),
+    first = pending[0];
+  return `${reviews().length ? `<div class="attention-line"><strong>${reviews().length} ${reviews().length === 1 ? "Kindervorschlag wartet" : "Kindervorschläge warten"}</strong><a href="#approvals">Freigeben / prüfen</a></div>` : ""}${first ? `<article class="answer-strip"><div class="answer-strip-title"><div><strong>Deine Antwort fehlt${pending.length > 1 ? ` · ${pending.length} Anfragen` : ""}</strong><p>${esc(person(first.creator).name)}: ${esc(first.title)} · ${esc(fmtDay(first.start, { weekday: "short" }))}, ${fmtTime(first.start)} Uhr</p></div>${btn("Details", "event", first.id, "small outline")}</div><div class="answer-strip-buttons">${btn("Zusagen", "quick-yes", first.id, "small")}${btn("Vielleicht", "quick-maybe", first.id, "small secondary")}${btn("Absagen", "quick-no", first.id, "small secondary")}</div>${pending.length > 1 ? btn("Weitere Anfragen", "inbox", "", "small outline") : ""}</article>` : ""}`;
+}
+function weekRange() {
+  return `${fmtDay(overviewWeek)} – ${fmtDay(addDays(overviewWeek, 6), { year: "numeric" })}`;
+}
+function weekTable(filtered = false) {
+  const days = Array.from({ length: 7 }, (_, i) => addDays(overviewWeek, i));
+  const memberIds = WEEK_MEMBER_ORDER.filter(
+    (id) => !filtered || calendarPerson === "all" || calendarPerson === id,
+  );
+  const visible = events();
+  const label =
+    overviewWeek === monday(dayKey())
+      ? "Diese Woche"
+      : overviewWeek === addDays(monday(dayKey()), 7)
+        ? "Nächste Woche"
+        : overviewWeek === addDays(monday(dayKey()), -7)
+          ? "Vorige Woche"
+          : "Wochenübersicht";
+  return `<section class="week-overview" aria-label="Familien-Wochenübersicht"><div class="week-heading"><div><h2>${label}</h2><p>${weekRange()}</p></div>${btn(icon("plus") + "Termin", "new-event", "", "small")}</div><div class="week-navigation"><button class="week-nav-button" data-action="week-prev">${icon("left")}<span>Vorige Woche</span></button><button class="week-current" data-action="week-current" ${overviewWeek === monday(dayKey()) ? "disabled" : ""}>Aktuelle Woche</button><button class="week-nav-button" data-action="week-next"><span>Nächste Woche</span>${icon("right")}</button></div><div class="card week-table-card"><table class="family-week"><caption class="sr-only">${esc(weekRange())}. Schichten, Abwesenheiten und Schule für die Familie. Ein Feld öffnet die Details.</caption><colgroup><col class="member-column">${days.map(() => "<col>").join("")}</colgroup><thead><tr><th scope="col">Wer?</th>${days.map((date) => `<th scope="col" class="${date === dayKey() ? "current-day" : ""}"><button data-action="week-day" data-id="${date}" aria-label="Tagesübersicht ${esc(fmtDay(date, { weekday: "long" }))}" ${date === dayKey() ? 'aria-current="date"' : ""}><span>${fmtDay(date, { weekday: "short", day: undefined, month: undefined }).replace(".", "")}</span><strong>${Number(date.slice(8))}</strong></button></th>`).join("")}</tr></thead><tbody>${memberIds
+    .map(
+      (id) =>
+        `<tr><th scope="row"><span class="week-member">${esc(person(id).name)}</span></th>${days
+          .map((date) => {
+            const data = personDay(db.state, visible, id, date),
+              p = data.primary;
+            const description =
+              data.entries
+                .map(
+                  (r) =>
+                    `${r.label}${r.time ? " " + r.time : ""}${r.event ? " · " + r.event.title : ""}`,
+                )
+                .join("; ") || "Nichts eingetragen";
+            return `<td class="${date === dayKey() ? "current-day" : ""}"><button class="week-entry ${p ? "week-" + p.kind : "week-empty"}" data-action="week-person" data-id="${id}|${date}" aria-label="${esc(person(id).name)}, ${esc(fmtDay(date, { weekday: "long" }))}: ${esc(description)}"><span class="week-entry-label">${p ? esc(p.label).replace("Schulfrei", "Schul&shy;frei") : "–"}</span>${p?.time ? `<span class="week-entry-time ${p.continuing ? "continuing" : ""}">${esc(p.time)}</span>` : ""}${data.extra ? `<span class="week-extra" aria-hidden="true">+${data.extra}</span>` : ""}</button></td>`;
+          })
+          .join("")}</tr>`,
+    )
+    .join(
+      "",
+    )}</tbody></table></div><p class="week-table-help"><strong>–</strong> nichts eingetragen · Auf ein Feld tippen für Zeiten und Details.</p><details class="school-explanation"><summary>Wie wird Schule angezeigt?</summary><p>Montag bis Freitag gilt als regulärer Schultag, Samstag und Sonntag als schulfrei. Eingetragene Ferien und schulfreie Tage überschreiben diese Grundregel. Ohne Eintrag ist die Verfügbarkeit einer Person nicht bekannt.</p></details></section>`;
 }
 function overview() {
-  const pending = myPending(),
-    first = pending[0],
-    today = dayKey();
-  const ownDrafts = events().filter(
-    (e) => e.creator === db.actor && e.review !== "approved",
-  );
-  const todayEvents = events().filter(
-    (e) =>
-      e.review === "approved" &&
-      e.status !== "cancelled" &&
-      onDay(e, today) &&
-      e.type !== "waste",
-  );
-  const shifts = db.state.shifts
-    .filter((s) => onDay(s, today))
-    .sort((a, b) => a.start.localeCompare(b.start));
-  const upcoming = events()
+  const end = addDays(overviewWeek, 6);
+  const planned = events()
     .filter(
       (e) =>
         e.review === "approved" &&
-        e.type !== "waste" &&
-        dayKey(e.start) > today,
+        e.status !== "cancelled" &&
+        e.type !== "school" &&
+        dayKey(e.start) <= end &&
+        dayKey(e.end) >= overviewWeek,
     )
-    .sort((a, b) => a.start.localeCompare(b.start))
-    .slice(0, 4);
-  const waste = events()
-    .filter((e) => e.type === "waste" && dayKey(e.start) >= today)
-    .sort((a, b) => a.start.localeCompare(b.start))[0];
-  const openTasks = db.state.tasks
-    .filter((t) => !t.done && !t.assignee)
-    .slice(0, 3);
-  return `${ownDrafts.length ? `<div class="card">${section("Deine Terminvorschläge")}${ownDrafts.map(eventCard).join("")}</div>` : ""}${reviews().length ? `<div class="notice"><span><strong>${reviews().length} ${reviews().length === 1 ? "Vorschlag wartet" : "Vorschläge warten"} auf Freigabe.</strong></span><a class="text-btn" href="#approvals">Jetzt prüfen</a></div>` : ""}${first ? `<article class="invitation"><div class="invitation-header">${icon("message")}<h2>Deine Antwort fehlt</h2></div><div class="invitation-body"><h3>${esc(person(first.creator).name)} fragt: ${esc(first.title)}?</h3><p class="when">${esc(when(first))}</p><div class="response-buttons">${btn(icon("check") + "<span>Zusagen</span>", "quick-yes", first.id)}${btn(icon("maybe") + "<span>Vielleicht</span>", "quick-maybe", first.id, "secondary")}${btn(icon("close") + "<span>Absagen</span>", "quick-no", first.id, "secondary")}</div><div class="split-actions">${btn("Details & Kommentar", "event", first.id, "small outline")}</div></div>${pending.length > 1 ? `<div class="more-invitations">${btn(`${pending.length - 1} weitere Anfragen ansehen`, "inbox", "", "small outline")}</div>` : ""}</article>` : `<div class="card pad"><div class="event-heading"><div><h3>Alles beantwortet.</h3><p class="hint">Du hast gerade keine offenen Einladungen.</p></div>${btn(icon("plus") + "Termin erstellen", "new-event", "", "small")}</div></div>`}<div class="dashboard-grid"><section>${section("Heute", '<a class="text-btn" href="#calendar">Kalender öffnen</a>')}<div class="card">${shifts.map((s) => `<div class="row"><div class="row-icon">${icon("calendar")}</div><div class="row-copy"><p class="row-title">${esc(person(s.person).name)} · ${esc(s.name)}</p><p class="row-sub">${fmtTime(s.start)}–${fmtTime(s.end)} Uhr${dayKey(s.start) !== dayKey(s.end) ? " · über Nacht" : ""}</p>${s.departure !== s.start ? `<p class="row-meta">Losfahren: ${fmtTime(s.departure)} Uhr${dayKey(s.departure) !== today ? ` am ${fmtDay(s.departure, { weekday: "short" })}` : ""}</p>` : ""}</div></div>`).join("")}${todayEvents.map(eventCard).join("")}${!shifts.length && !todayEvents.length ? empty("Heute sind keine Termine oder Schichten eingetragen.") : ""}</div>${section("Als Nächstes", btn(icon("plus") + "Termin", "new-event", "", "small outline"))}<div class="card">${upcoming.map(eventCard).join("") || empty("Noch nichts geplant. Schlage eine gemeinsame Aktion vor.")}</div></section><section class="side-stack">${section("Wer übernimmt das?", '<a class="text-btn" href="#tasks">Alle Aufgaben</a>')}<div class="card">${openTasks.map(taskCard).join("") || empty("Alle Aufgaben sind verteilt.")}</div>${section("Nächste Müllabholung")}<div class="card">${waste ? eventCard(waste) : `<div class="row"><div class="row-icon">${icon("waste")}</div><div class="row-copy"><p class="row-title">Noch keine Abholtermine</p><p class="row-sub">Abfallkalender als .ics-Datei importieren.</p><div class="split-actions"><a class="btn small outline" href="#waste">Kalender einrichten</a></div></div></div>`}</div>${section("Wer ist unterwegs?")}<div class="card">${
-    events()
-      .filter(
-        (e) =>
-          e.type === "absence" &&
-          e.review === "approved" &&
-          e.status !== "cancelled" &&
-          e.end >= new Date().toISOString(),
-      )
-      .sort((a, b) => a.start.localeCompare(b.start))
-      .slice(0, 2)
-      .map(eventCard)
-      .join("") ||
-    empty(
-      "Keine Abwesenheiten eingetragen. Das bedeutet noch keine feste Zusage.",
-    )
-  }</div></section></div>`;
+    .sort((a, b) => a.start.localeCompare(b.start));
+  const drafts = events().filter(
+    (e) => e.creator === db.actor && e.review !== "approved",
+  );
+  return `${compactInvitations()}${weekTable()}<div class="week-bottom-tools"><a href="#shifts" class="btn small outline">${icon("work")}Meine Schichten planen</a><a href="#calendar" class="text-btn">Kalender öffnen</a></div>${planned.length ? `${section("Termine in dieser Woche")}<div class="card">${planned.map(eventCard).join("")}</div>` : '<p class="week-no-events">Keine zusätzlichen Termine in dieser Woche.</p>'}${drafts.length ? `${section("Deine Terminvorschläge")}<div class="card">${drafts.map(eventCard).join("")}</div>` : ""}`;
 }
+function weekDayDialog(date, memberId) {
+  const ids = memberId ? [memberId] : WEEK_MEMBER_ORDER;
+  openDialog(
+    `${memberId ? esc(person(memberId).name) + " · " : ""}${esc(fmtDay(date, { weekday: "long" }))}`,
+    ids
+      .map((id) => {
+        const data = personDay(db.state, events(), id, date);
+        return `<section class="day-person-detail">${!memberId ? `<h3>${esc(person(id).name)}</h3>` : ""}${data.entries.map((row) => (row.event ? eventCard(row.event) : row.shift ? `<div class="day-shift-detail"><strong>${esc(row.shift.name)}</strong><p>${esc(when(row.shift))}</p><p>Losfahren: ${fmtDay(row.shift.departure, { weekday: "short" })} · ${fmtTime(row.shift.departure)} Uhr</p>${row.continuing ? '<p class="hint">Diese Schicht hat am Vorabend begonnen.</p>' : ""}</div>` : `<p><strong>${row.label}</strong> · ${row.kind === "school" ? "regulärer Schultag" : "Wochenende"}<br><span class="hint">Grundregel; Ferien und Ausnahmen bitte im Kalender eintragen.</span></p>`)).join("") || '<p class="muted">Keine Schicht, Abwesenheit oder Termine eingetragen. Das ist keine feste Zusage für eine Aktion.</p>'}</section>`;
+      })
+      .join("") +
+      `<div class="modal-actions">${btn("Termin für diesen Tag", "day-new-event", date)}${btn("Schließen", "close-modal", "", "outline")}</div>`,
+  );
+}
+function calendar() {
+  const toggle = `<div class="segment calendar-view-switch" aria-label="Kalenderansicht"><button data-action="calendar-view" data-id="week" class="${calendarView === "week" ? "active" : ""}" aria-pressed="${calendarView === "week"}">Woche</button><button data-action="calendar-view" data-id="month" class="${calendarView === "month" ? "active" : ""}" aria-pressed="${calendarView === "month"}">Monat</button></div>`;
+  if (calendarView === "month") return toggle + monthCalendar();
+  return `${toggle}<label class="field week-person-filter">Personen anzeigen<select id="calendar-person"><option value="all">Alle Personen</option>${MEMBERS.map((m) => `<option value="${m.id}" ${calendarPerson === m.id ? "selected" : ""}>${m.name}</option>`).join("")}</select></label>${weekTable(true)}`;
+}
+
 function calendarItems(date) {
   const es = events().filter(
     (e) =>
@@ -261,7 +294,7 @@ function calendarItems(date) {
     })),
   ];
 }
-function calendar() {
+function monthCalendar() {
   const first = month + "-01",
     gridStart = monday(first),
     monthLabel = fmtDay(first, {
@@ -511,6 +544,34 @@ async function mutate(op, p, message, keep = false) {
   if (message) toast(message);
 }
 async function handleAction(action, id, el) {
+  if (["week-prev", "week-next", "week-current"].includes(action)) {
+    overviewWeek =
+      action === "week-current"
+        ? monday(dayKey())
+        : addDays(overviewWeek, action === "week-next" ? 7 : -7);
+    render();
+    return;
+  }
+  if (action === "week-person") {
+    const [member, date] = id.split("|");
+    weekDayDialog(date, member);
+    return;
+  }
+  if (action === "week-day") {
+    weekDayDialog(id);
+    return;
+  }
+  if (action === "day-new-event") {
+    selectedDay = id;
+    eventForm();
+    return;
+  }
+  if (action === "calendar-view") {
+    calendarView = id;
+    render();
+    return;
+  }
+
   if (action === "enter-demo") {
     lastError = "";
     db.enterDemo();

@@ -6,10 +6,10 @@ Das Design basiert auf dem bestätigten „Abendlicht“-Entwurf: dunkler Kopfbe
 
 ## Erste Version
 
-- Übersicht mit offenen Einladungen, heutigen Terminen und Schichten, nächsten Aktionen, Aufgaben und Abholterminen.
+- Wochenplan direkt auf der Startseite: sechs Personen als Zeilen, Montag bis Sonntag als Spalten, kompakter Header und Wechsel zur vorigen/nächsten Woche. Schichten, Abwesenheiten und Schule sind direkt sichtbar; Antippen zeigt alle Uhrzeiten und Tagesdetails. Offene Rückfragen erscheinen nur bei Bedarf kompakt oberhalb. Zusätzliche Wochentermine stehen gesammelt darunter.
 - Aktionen mit ausgewählten Eingeladenen, Zusagen / Vielleicht / Absagen, Kommentaren und ausdrücklich markiertem „Gesehen“. Der Ersteller bestätigt oder verwirft den Termin.
 - Kindertermine: Tayler und Fee schlagen eigene Termine vor. Vor Freigabe sehen sie nur das jeweilige Kind, Ric und Nadine. Kinderänderungen brauchen erneut Freigabe. Die Eltern können selbst Termine für die Kinder eintragen.
-- Monatskalender mit Personenfilter und ausführlicher Tagesliste; Urlaub, Abwesenheiten, Ferien und einzelne schulfreie Tage.
+- Kalender startet als Wochenübersicht; die Monatsansicht bleibt auswählbar. Personenfilter sowie Urlaub, Abwesenheiten, Ferien und einzelne schulfreie Tage. Für Kinder gilt die offen erklärte Grundregel Mo–Fr Schule / Wochenende schulfrei, die eingetragene schulfreie Tage überschreiben. Ein leeres Erwachsenenfeld bedeutet unbekannten Stand, keine Zusage oder bestätigte Anwesenheit.
 - Persönliche Schichtvorlagen, wochenweises Eintragen und einzelne Zusatzschichten. Ric: Früh 05:45–13:45, Spät 13:45–21:45, Nacht 21:45–05:45. Nachtwoche beginnt Sonntag, wahlweise 18:45, 19:45 oder 21:45. Hinfahrt eine Stunde vorher. Reguläres Ende auch bei frühem Sonntagbeginn 05:45, im einzelnen Termin änderbar.
 - Nadine kann eigene Dienste mit beliebigen Uhrzeiten als Vorlagen anlegen und für ausgewählte Tage übernehmen.
 - Offene Aufgaben übernehmen und erledigen; gemeinsame Einkaufsliste.
