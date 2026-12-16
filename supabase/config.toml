@@ -1,0 +1,2 @@
+[functions.hofzeit-access]
+verify_jwt = false

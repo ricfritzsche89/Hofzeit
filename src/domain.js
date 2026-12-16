@@ -36,7 +36,7 @@ export const MEMBERS = [
   },
   {
     id: "faye",
-    name: "Faye",
+    name: "Fee",
     role: "child",
     household: "Ric & Nadine",
     color: "#b98446",

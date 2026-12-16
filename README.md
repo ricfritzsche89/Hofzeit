@@ -1,6 +1,6 @@
 # Hofzeit
 
-Unser gemeinsamer Plan für Familie, Haus und Grundstück. Für **Béla, Petra, Ric, Nadine, Tayler und Faye**.
+Unser gemeinsamer Plan für Familie, Haus und Grundstück. Für **Béla, Petra, Ric, Nadine, Tayler und Fee**.
 
 Das Design basiert auf dem bestätigten „Abendlicht“-Entwurf: dunkler Kopfbereich mit einem dezenten warmen Verlauf, heller Hintergrund, deutlich abgesetzte Karten, große Schrift und beschriftete Navigation.
 
@@ -8,7 +8,7 @@ Das Design basiert auf dem bestätigten „Abendlicht“-Entwurf: dunkler Kopfbe
 
 - Übersicht mit offenen Einladungen, heutigen Terminen und Schichten, nächsten Aktionen, Aufgaben und Abholterminen.
 - Aktionen mit ausgewählten Eingeladenen, Zusagen / Vielleicht / Absagen, Kommentaren und ausdrücklich markiertem „Gesehen“. Der Ersteller bestätigt oder verwirft den Termin.
-- Kindertermine: Tayler und Faye schlagen eigene Termine vor. Vor Freigabe sehen sie nur das jeweilige Kind, Ric und Nadine. Kinderänderungen brauchen erneut Freigabe. Die Eltern können selbst Termine für die Kinder eintragen.
+- Kindertermine: Tayler und Fee schlagen eigene Termine vor. Vor Freigabe sehen sie nur das jeweilige Kind, Ric und Nadine. Kinderänderungen brauchen erneut Freigabe. Die Eltern können selbst Termine für die Kinder eintragen.
 - Monatskalender mit Personenfilter und ausführlicher Tagesliste; Urlaub, Abwesenheiten, Ferien und einzelne schulfreie Tage.
 - Persönliche Schichtvorlagen, wochenweises Eintragen und einzelne Zusatzschichten. Ric: Früh 05:45–13:45, Spät 13:45–21:45, Nacht 21:45–05:45. Nachtwoche beginnt Sonntag, wahlweise 18:45, 19:45 oder 21:45. Hinfahrt eine Stunde vorher. Reguläres Ende auch bei frühem Sonntagbeginn 05:45, im einzelnen Termin änderbar.
 - Nadine kann eigene Dienste mit beliebigen Uhrzeiten als Vorlagen anlegen und für ausgewählte Tage übernehmen.
@@ -16,44 +16,42 @@ Das Design basiert auf dem bestätigten „Abendlicht“-Entwurf: dunkler Kopfbe
 - Abfallkalender aus `.ics`-Dateien, inklusive Wiederholungen und Duplikaterkennung.
 - Installationsmanifest für Android und iPhone, lokale App-Symbole, JSON-Export des sichtbaren Stands.
 
-## Wichtig: Demo und Familienbetrieb
+## Anmeldung
 
-Ohne Supabase-Konfiguration startet die App mit **„Demo ausprobieren“**. Dieser Modus nutzt Beispieldaten und speichert nur im jeweiligen Browser. Der Personenwechsel ist eine Demo-Funktion, **kein Login und keine gemeinsame Datenbank**.
+Die Familie meldet sich mit **Name und PIN** an. Beim allerersten Login gilt für jede Person die **Start-PIN `1234`**. Danach muss sofort eine eigene PIN mit **6 bis 12 Ziffern** zweimal eingegeben werden. Vor diesem Wechsel gibt die Datenbank keine Familiendaten frei. Nach dem Wechsel funktioniert `1234` für dieses Konto nicht mehr.
 
-GitHub Pages stellt die Oberfläche öffentlich bereit. Echte Kalenderdaten liegen ausschließlich im getrennten Supabase-Projekt und sind nur über freigeschaltete Konten zugänglich. Ein öffentlicher App-Link allein gibt keinen Zugriff auf die Familie. Im Familienbetrieb gibt es keinen Personenwechsel.
+Die Start-PIN ist absichtlich einfach und allen bekannt. Deshalb sollen alle sechs Personen ihren Erstlogin selbst zeitnah abschließen. Die eigene PIN bitte niemandem mitteilen. PINs und das Supabase-Verwaltungspasswort gehören niemals ins Repository.
 
-**Die Veröffentlichung auf Pages allein reicht deshalb noch nicht für die gemeinsame Nutzung auf mehreren Handys.** Für echte Familienzugänge den Abschnitt „Familienbetrieb einrichten“ ausführen.
+E-Mail-Adressen müssen in der App nicht eingegeben werden. Intern verwendet der Server fest zugeordnete Supabase-Auth-Konten mit technischen Adressen. Die eingegebene PIN wird serverseitig mit einem privaten Kontoschlüssel in ein Auth-Passwort abgeleitet; Supabase Auth speichert dessen Hash. Der private Schlüssel verlässt die Edge Function / Datenbank nicht. Nach fünf Anmeldeversuchen pro Konto gilt eine 15-minütige Sperre; eine erfolgreiche Anmeldung setzt den Zähler zurück.
 
-## Auf GitHub Pages veröffentlichen
+## Projektstatus und Veröffentlichung
+
+Das Supabase-Projekt ist eingerichtet, alle sechs Konten sind angelegt, und die App enthält dessen **öffentliche** Projektadresse und Publishable Key in `src/config.js`. Ein Publishable Key darf in einer Browser-App stehen und verleiht keinen Verwaltungszugriff. `VITE_SUPABASE_URL` und `VITE_SUPABASE_PUBLISHABLE_KEY` können die Werte optional überschreiben.
 
 1. Im Repository **Settings → Pages → Build and deployment → Source: GitHub Actions** wählen.
-2. Unter **Actions** den Workflow „Prüfen und auf GitHub Pages veröffentlichen“ starten (Run workflow), Die Veröffentlichung startet bewusst erst mit diesem manuellen Aufruf. Pushes auf `main` prüfen und bauen zunächst nur die App.
-3. Nach erfolgreicher Ausführung lautet die Adresse: **https://ricfritzsche89.github.io/Hofzeit/**.
+2. Unter **Actions** den Workflow „Prüfen und auf GitHub Pages veröffentlichen“ manuell starten (**Run workflow**).
+3. Nach erfolgreicher Ausführung: **https://ricfritzsche89.github.io/Hofzeit/**.
 
-Auch spätere Änderungen werden durch einen erneuten manuellen Workflow-Aufruf veröffentlicht. Der Workflow installiert die festgeschriebenen Abhängigkeiten, führt die Tests aus, baut die App und veröffentlicht ausschließlich `dist/`. Relative Pfade und Hash-Navigation funktionieren auch unter dem Unterverzeichnis `/Hofzeit/`.
+Pushes auf `main` prüfen und bauen zunächst nur die App. Auch spätere Änderungen werden durch einen erneuten manuellen Workflow-Aufruf veröffentlicht. Der Workflow führt Tests aus und veröffentlicht ausschließlich `dist/`. Relative Pfade und Hash-Navigation funktionieren unter `/Hofzeit/`.
 
-## Familienbetrieb einrichten
+**„Demo ausprobieren“** ist weiterhin verfügbar. Dieser Modus verwendet ausschließlich lokale Beispieldaten, keine Familiendaten. Der Personenwechsel existiert nur dort und ist kein Login.
 
-Eine einmalige Einrichtung; danach nutzt jeder einfach den App-Link und seinen eigenen Zugang.
+## Supabase-Einrichtung reproduzieren (Administration)
 
-1. Ein Supabase-Projekt erstellen, bevorzugt in einer EU-Region. Projektpasswort privat aufbewahren. Eventuelle Kosten und Tarifgrenzen im Anbieter-Dashboard prüfen.
-2. Im **SQL Editor** die Datei [`supabase/001_hofzeit.sql`](supabase/001_hofzeit.sql) ausführen. Sie erstellt eine leere Familienablage, die sechs Mitglieder sowie die Berechtigungen. Die SQL-Datei enthält keine echten Termine oder Zugangsdaten. Wiederholtes Ausführen überschreibt vorhandene Familiendaten nicht.
-3. Unter **Authentication → Providers / Sign In** E-Mail/Passwort verwenden und öffentliche Neuregistrierungen deaktivieren. Unter **Authentication → Users → Add user → Create user** die sechs Konten anlegen, jeweils mit eigener E-Mail-Adresse und sicherem Passwort. „Auto Confirm User“ aktivieren. Kindern kann ein von den Eltern verwalteter E-Mail-Zugang zugeordnet werden. Zugangsdaten privat übergeben.
-4. Im privaten SQL Editor die Vorlage [`supabase/002_accounts.example.sql`](supabase/002_accounts.example.sql) öffnen und die Platzhalter durch die angelegten E-Mail-Adressen ersetzen. Ausführen. Die abschließende Abfrage muss für alle sechs Personen eine `user_id` zeigen. **Ausgefüllte Kontenzuordnung niemals ins öffentliche Repository übernehmen.**
-5. Unter **Authentication → URL Configuration** als Site URL `https://ricfritzsche89.github.io/Hofzeit/` und dieselbe URL als erlaubte Redirect URL hinterlegen. Für zuverlässig zugestellte Passwort-E-Mails den E-Mail-Versand/SMTP des Projekts konfigurieren.
-6. Im Supabase-Dashboard die **Project URL** und den **Publishable Key** (alternativ den älteren öffentlichen `anon`-Key) kopieren. Der Schlüssel ist für Browser bestimmt. **Niemals den Secret-/`service_role`-Key verwenden.**
-7. Auf GitHub unter **Settings → Secrets and variables → Actions → Variables** zwei Repository-Variablen anlegen:
-   - `VITE_SUPABASE_URL`: die Projekt-URL
-   - `VITE_SUPABASE_PUBLISHABLE_KEY`: der öffentliche Publishable Key
-8. Den Pages-Workflow erneut ausführen. Die Startseite bietet jetzt zusätzlich die echte Anmeldung an.
-9. Mit zwei unterschiedlichen Konten auf zwei Geräten testen: Aktion erstellen, beim anderen antworten, Stand aktualisieren. Anschließend Kindervorschlag und Freigabe testen. Erst danach echte Familientermine eintragen.
+Für ein neues Projekt:
 
-Die SQL-Tests führen die echten Datenbankfunktionen in lokalem PostgreSQL (PGlite) aus. Ein Live-Test gegen das eigene Supabase-Projekt ist trotzdem nötig: Projektkonfiguration, Konto-Zuordnung, E-Mail-Versand und Netzverbindung können lokal nicht geprüft werden.
+1. `supabase/001_hofzeit.sql` und danach `supabase/003_name_pin.sql` im SQL Editor ausführen oder als Migrationen anwenden. `002_accounts.example.sql` gehört zum früheren E-Mail-Login und wird nicht mehr benötigt.
+2. Die Edge Function `hofzeit-access` aus `supabase/functions/hofzeit-access/index.ts` mit `verify_jwt=false` bereitstellen. Sie prüft Login, Sitzungen und PIN-Wechsel selbst. Die Supabase-Runtime stellt `SUPABASE_URL`, `SUPABASE_ANON_KEY` und den ausschließlich serverseitigen `SUPABASE_SERVICE_ROLE_KEY` bereit. Keine Verwaltungs-Keys in Browsercode eintragen.
+3. Die sechs Konten einmalig über die serverseitige Provisionierungsaktion anlegen. Diese Aktion benötigt entweder den Service-Role-Zugang oder einen zufälligen, zeitlich begrenzten Einmal-Token, dessen Hash privat in `hofzeit_private.provision_access` liegt. Der Einmalzugang wird nach Abschluss gesperrt. Die sechs realen Konten im aktuellen Projekt sind bereits provisioniert. Eine erneute Bereitstellung setzt bestehende PINs nicht zurück.
+4. Projektadresse und öffentlichen Key in `src/config.js` oder den GitHub-Variablen konfigurieren und die App erneut bauen.
+5. Erstlogin mit Name/`1234`, erzwungenen Wechsel und Anmeldung mit eigener PIN prüfen. Tatsächliche eigene PINs legen die Familienmitglieder selbst fest.
+
+Ein Supabase-Account-Passwort ist weder der App-PIN noch ein öffentlicher Projektschlüssel. Eine PIN kann nicht angezeigt werden. Das spätere Zurücksetzen vergessener PINs erfordert eine administrative Rücksetzung des Auth-Passworts mit derselben serverseitigen Ableitung sowie `hofzeit_pin_ready=false` und die Abmeldung alter Sitzungen. Es ist noch keine Selbstbedienungsfunktion für PIN-Rücksetzungen vorhanden.
 
 ## Berechtigungen und Speicherung
 
 - Konten sind über die unveränderliche Supabase-User-ID zugeordnet; der Browser kann seine Rolle nicht wählen.
-- Tabellen liegen im nicht öffentlichen Schema `hofzeit_private`, ohne Leserechte für Browserrollen und mit aktiviertem RLS. Ausschließlich `hofzeit_snapshot` und `hofzeit_command` sind für angemeldete Konten ausführbar; beide prüfen die Mitgliedschaft serverseitig.
+- Tabellen liegen im nicht öffentlichen Schema `hofzeit_private`, ohne Leserechte für Browserrollen und mit aktiviertem RLS. Ausschließlich `hofzeit_snapshot` und `hofzeit_command` sind für angemeldete Konten ausführbar; beide prüfen die Mitgliedschaft, eine aktive Sitzung und den abgeschlossenen Erst-PIN-Wechsel serverseitig.
 - Die Datenbank prüft jede Änderung: eigene Rückmeldungen, eigene Schichten/Vorlagen, Kinderfreigaben nur durch Ric/Nadine, Terminbestätigung nur durch den Ersteller.
 - Für diese kleine Familie wird der Zustand als JSON-Dokument gespeichert. Ein Datenbank-Zeilenlock serialisiert Änderungen. Gleichzeitige Antworten und Aufgabenübernahmen überschreiben sich deshalb nicht.
 - Kinderentwürfe werden **vor** der Rückgabe aus der Datenbank herausgefiltert. Eltern sehen alle Kinderentwürfe, andere Personen nur freigegebene Termine.
@@ -72,7 +70,7 @@ npm ci
 npm run dev
 ```
 
-Für lokale echte Anmeldung `.env.example` nach `.env.local` kopieren und dort die zwei öffentlichen Supabase-Werte eintragen. Ohne diese Datei funktioniert die Demo. Lokale URL zusätzlich in Supabase als Redirect freigeben, falls Passwort-Reset getestet wird.
+Die öffentliche Projektkonfiguration ist bereits in `src/config.js` hinterlegt. `.env.local` kann sie für ein anderes Testprojekt überschreiben. Die Edge Function erlaubt CORS für die GitHub-Pages-Domain und `localhost:5173` / `127.0.0.1:5173`.
 
 ```sh
 npm test

@@ -95,8 +95,7 @@ let route = location.hash.slice(1) || "overview",
   busy = false,
   toastTimer,
   lastError = "",
-  dialogType = null,
-  recovery = false;
+  dialogType = null;
 let importedWaste = [];
 const events = () => visibleEvents(db.state, db.actor);
 const myPending = () =>
@@ -328,7 +327,7 @@ function shifts() {
   )}</div><div class="two-col"><section class="card pad"><h3>Eine Woche eintragen</h3><form id="week-form">${field("Woche ab Montag", "week", "date", mon, "required")}<label class="field">Schichtvorlage<select name="template" required ${!templates.length ? "disabled" : ""}>${templates.map((t) => `<option value="${esc(t.id)}">${esc(t.name)} · ${t.start}–${t.end}</option>`).join("") || "<option>Noch keine Vorlage angelegt</option>"}</select></label><div id="sunday-options" ${db.actor === "ric" && templates[0]?.id === "ric-night" ? "" : "hidden"}><label class="field">Nachtbeginn am Sonntag<select name="sunday"><option value="21:45">21:45 Uhr · losfahren 20:45 Uhr</option><option value="19:45">19:45 Uhr · losfahren 18:45 Uhr</option><option value="18:45">18:45 Uhr · losfahren 17:45 Uhr</option></select></label><p class="hint">Nachtwoche: Sonntagabend bis Freitagmorgen. Reguläres Ende auch bei früherem Sonntagbeginn: 05:45 Uhr.</p></div><div id="workdays"><p class="small"><strong>Arbeitstage</strong></p><div class="weekday-checks">${[1, 2, 3, 4, 5, 6, 0].map((n, i) => `<label><input type="checkbox" name="days" value="${n}" ${i < 5 ? "checked" : ""}>${["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"][i]}</label>`).join("")}</div></div><p class="hint">Ersetzt die Schichten von Sonntag vor dieser Woche bis Samstag. Einzelne Zusatzschichten danach ergänzen. Die Woche ist nach dem Datum ihres Montags benannt.</p><div class="form-error" role="alert"></div><button class="btn" type="submit" ${!templates.length ? "disabled" : ""}>Woche übernehmen</button></form></section><section><div class="card pad"><div class="event-heading"><h3>Deine Schichtvorlagen</h3>${btn("Vorlage hinzufügen", "new-template", "", "small outline")}</div>${templates.length ? templates.map((t) => `<div class="row"><div class="row-copy"><p class="row-title">${esc(t.name)}</p><p class="row-sub">${t.start}–${t.end} Uhr</p><p class="row-meta">Hinfahrt: ${t.commute} Minuten</p></div></div>`).join("") : empty("Lege deine Dienste einmal mit Namen und Uhrzeiten an. Danach wählst du sie mit einem Klick aus.")}</div><div class="help">Nur du kannst deine Arbeitsvorlagen und Schichten ändern. Die Familie sieht die eingetragenen Zeiten im gemeinsamen Kalender. Schlaf- und Rückfahrtzeiten sind nicht automatisch eingeplant.</div></section></div>`;
 }
 function family() {
-  return `${section("Zwei Haushalte. Ein gemeinsamer Plan.")}<div class="availability-grid">${MEMBERS.map((m) => `<article class="person-card">${avatar(m.id)}<h3>${m.name}</h3><p>${m.household}</p><p>${m.role === "parent" ? "Elternteil · Kinderfreigaben" : m.role === "child" ? "Eigene Terminvorschläge" : "Erwachsene Person"}</p></article>`).join("")}</div><div class="help"><strong>So bleiben Kindertermine übersichtlich:</strong> Tayler und Faye können eigene Termine vorschlagen. Ric oder Nadine gibt sie frei. Vorher sehen sie nur das jeweilige Kind und die beiden Elternteile. Änderungen durch ein Kind brauchen erneut eine Freigabe. Auf Einladungen können beide selbst antworten.</div>${isParent(db.actor) ? `<a class="btn" href="#approvals">Vorschläge prüfen (${reviews().length})</a>` : ""}`;
+  return `${section("Zwei Haushalte. Ein gemeinsamer Plan.")}<div class="availability-grid">${MEMBERS.map((m) => `<article class="person-card">${avatar(m.id)}<h3>${m.name}</h3><p>${m.household}</p><p>${m.role === "parent" ? "Elternteil · Kinderfreigaben" : m.role === "child" ? "Eigene Terminvorschläge" : "Erwachsene Person"}</p></article>`).join("")}</div><div class="help"><strong>So bleiben Kindertermine übersichtlich:</strong> Tayler und Fee können eigene Termine vorschlagen. Ric oder Nadine gibt sie frei. Vorher sehen sie nur das jeweilige Kind und die beiden Elternteile. Änderungen durch ein Kind brauchen erneut eine Freigabe. Auf Einladungen können beide selbst antworten.</div>${isParent(db.actor) ? `<a class="btn" href="#approvals">Vorschläge prüfen (${reviews().length})</a>` : ""}`;
 }
 function approvals() {
   const pending = reviews();
@@ -355,19 +354,18 @@ function settings() {
   return `<div class="two-col"><section class="card pad"><h3>Hofzeit auf dem Startbildschirm</h3><div class="install-help"><p><strong>Android:</strong> Im Browsermenü „App installieren“ oder „Zum Startbildschirm hinzufügen“ wählen.</p><p><strong>iPhone:</strong> In Safari „Teilen“ und anschließend „Zum Home-Bildschirm“ wählen.</p></div><p class="hint">Hofzeit benötigt für gemeinsame Daten eine Internetverbindung. Offline-Anzeige und Push-Mitteilungen gehören noch nicht zu dieser Version.</p></section><section class="card pad"><h3>Dein Zugang</h3><p>${db.mode === "demo" ? "Du probierst die App mit lokalen Beispieldaten aus. Der Personenwechsel ist kein echter Login." : `Du bist als <strong>${person(db.actor).name}</strong> angemeldet. Dein Zugang wird serverseitig einer festen Person zugeordnet.`}</p><div class="split-actions">${btn(db.mode === "demo" ? "Demo verlassen" : "Abmelden", "logout", "", "outline")}${db.mode === "demo" ? btn("Demo zurücksetzen", "reset-demo", "", "danger") : ""}</div><div class="divider"></div><h3>Deine Daten sichern</h3><p class="hint">Lädt den für dich sichtbaren Stand als JSON herunter. Die Datei enthält persönliche Termine – bitte privat aufbewahren. In dieser Version gibt es noch keinen Wiederherstellungsimport.</p>${btn(icon("download") + "Stand herunterladen", "export", "", "outline")}</section></div>`;
 }
 function welcome() {
-  return `${header(true)}<main class="content"><section class="card welcome"><h2>Willkommen bei Hofzeit.</h2><p>Wer macht mit? Wer ist unterwegs? Was steht an? Hier läuft unser gemeinsamer Plan zusammen.</p>${db.configured ? `<form id="login-form">${field("E-Mail-Adresse", "email", "email", "", 'required autocomplete="username"')}${field("Passwort", "password", "password", "", 'required autocomplete="current-password"')}<div class="form-error" role="alert"></div><button class="btn" type="submit">Bei der Familie anmelden</button></form><button class="text-btn" data-action="forgot-password">Passwort vergessen?</button>` : `<div class="help">Der Familienzugang ist noch nicht verbunden. Du kannst Hofzeit schon mit Beispieldaten ausprobieren.</div>`}<div class="divider"></div>${btn("Demo ausprobieren", "enter-demo", "", "outline")}<p class="fine-print">Die Demo enthält erfundene Termine und speichert Änderungen nur in diesem Browser. Gemeinsame Daten sind erst nach Einrichtung des Familienzugangs verfügbar.</p>${lastError ? `<div class="help error" role="alert">${esc(lastError)}</div>` : ""}</section></main>`;
+  return `${header(true)}<main class="content"><section class="card welcome"><h2>Willkommen bei Hofzeit.</h2><p>Unser gemeinsamer Plan für Familie und Grundstück.</p>${db.configured ? `<form id="login-form"><label class="field">Dein Name<select name="name" required autocomplete="username"><option value="">Bitte auswählen</option>${MEMBERS.map((m) => `<option value="${m.name}">${m.name}</option>`).join("")}</select></label>${field("Deine PIN", "pin", "password", "", 'required inputmode="numeric" pattern="[0-9]{4,12}" minlength="4" maxlength="12" autocomplete="current-password"')}<p class="hint">Beim allerersten Login: Start-PIN 1234. Anschließend legst du sofort deine eigene PIN fest.</p><div class="form-error" role="alert"></div><button class="btn" type="submit">Anmelden</button></form><button class="text-btn" data-action="pin-help">PIN vergessen?</button>` : `<div class="help">Der Familienzugang wird noch eingerichtet.</div>`}<div class="divider"></div>${btn("Demo ausprobieren", "enter-demo", "", "outline")}<p class="fine-print">Die Demo enthält Beispieldaten und speichert nur in diesem Browser.</p>${lastError ? `<div class="help error" role="alert">${esc(lastError)}</div>` : ""}</section></main>`;
+}
+function pinChangeScreen() {
+  return `${header(true)}<main class="content"><section class="card welcome"><h2>Deine eigene PIN, ${esc(person(db.actor)?.name)}.</h2><p>Bevor es losgeht, ersetze bitte die Start-PIN. Deine Familiendaten werden erst danach freigeschaltet.</p><form id="pin-form">${field("Neue PIN · 6 bis 12 Ziffern", "pin", "password", "", 'required inputmode="numeric" pattern="[0-9]{6,12}" minlength="6" maxlength="12" autocomplete="new-password"')}${field("Neue PIN wiederholen", "confirmPin", "password", "", 'required inputmode="numeric" pattern="[0-9]{6,12}" minlength="6" maxlength="12" autocomplete="new-password"')}<div class="form-error" role="alert"></div><button class="btn" type="submit">PIN festlegen und starten</button></form>${btn("Abmelden", "logout", "", "outline")}</section></main>`;
 }
 function render(error) {
   if (error) {
     lastError = error.message;
     toast(error.message, true);
   }
-  if (db.mode === "recovery") {
-    root.innerHTML = welcome();
-    if (!recovery) {
-      recovery = true;
-      setTimeout(() => passwordDialog(), 0);
-    }
+  if (db.mode === "pin-change") {
+    root.innerHTML = pinChangeScreen();
     return;
   }
   if (!db.actor || !db.state || db.mode === "welcome") {
@@ -488,12 +486,6 @@ function wasteImportDialog() {
   openDialog(
     "Abfallkalender importieren",
     `<p class="hint">Lade die iCalendar-Datei (.ics) deines Entsorgers herunter und wähle sie hier aus. Es werden ausschließlich Abholtermine importiert; vorhandene Termine bleiben erhalten.</p><label class="field">Kalenderdatei auswählen<input type="file" id="ics-file" accept=".ics,text/calendar"></label><div id="import-preview"></div><div class="form-error" role="alert"></div><div class="modal-actions">${btn("Abbrechen", "close-modal", "", "outline")}<button class="btn" id="import-confirm" data-action="confirm-import" disabled>Termine übernehmen</button></div>`,
-  );
-}
-function passwordDialog() {
-  openDialog(
-    "Neues Passwort festlegen",
-    `<form id="password-form">${field("Neues Passwort (mindestens 12 Zeichen)", "password", "password", "", 'required minlength="12" autocomplete="new-password"')}<div class="form-error" role="alert"></div><button class="btn" type="submit">Passwort speichern</button></form>`,
   );
 }
 function syncEventFields() {
@@ -727,10 +719,10 @@ async function handleAction(action, id, el) {
     setTimeout(() => URL.revokeObjectURL(url), 2000);
     return;
   }
-  if (action === "forgot-password") {
+  if (action === "pin-help") {
     openDialog(
-      "Passwort zurücksetzen",
-      `<form id="forgot-form">${field("Deine E-Mail-Adresse", "email", "email", "", 'required autocomplete="email"')}<p class="hint">Du erhältst einen Link, mit dem du ein neues Passwort festlegen kannst.</p><div class="form-error" role="alert"></div><button class="btn" type="submit">Link anfordern</button></form>`,
+      "PIN vergessen?",
+      "<p>Bitte Ric um Hilfe. Eine PIN kann nicht angezeigt werden. Das Zurücksetzen erfolgt über die private Supabase-Verwaltung; danach wird wieder eine neue eigene PIN verlangt.</p>",
     );
     return;
   }
@@ -826,7 +818,7 @@ document.addEventListener("submit", async (e) => {
     if (submit) submit.disabled = true;
     if (errorBox) errorBox.textContent = "";
     if (formId === "login-form") {
-      await db.login(v("email"), v("password"));
+      await db.login(v("name"), v("pin"));
       lastError = "";
       render();
     } else if (formId === "event-form") {
@@ -910,27 +902,13 @@ document.addEventListener("submit", async (e) => {
         true,
       );
       document.querySelector("#shopping-form input")?.focus();
-    } else if (formId === "forgot-form") {
-      const { error } = await db.client.auth.resetPasswordForEmail(v("email"), {
-        redirectTo: new URL("./", location.href).href,
-      });
-      if (error)
-        throw new Error(
-          "Der Link konnte nicht angefordert werden. Bitte später erneut versuchen.",
-        );
-      closeDialog();
-      toast(
-        "Falls der Zugang existiert, erhältst du eine E-Mail mit dem Link.",
-      );
-    } else if (formId === "password-form") {
-      const { error } = await db.client.auth.updateUser({
-        password: v("password"),
-      });
-      if (error) throw new Error(error.message);
-      closeDialog();
-      recovery = false;
-      await db.leave();
-      toast("Passwort gespeichert. Bitte neu anmelden.");
+    } else if (formId === "pin-form") {
+      if (v("pin") !== v("confirmPin"))
+        throw new Error("Die beiden PIN-Eingaben stimmen nicht überein.");
+      await db.setPin(v("pin"));
+      lastError = "";
+      render();
+      toast("Deine eigene PIN ist gespeichert.");
     }
   } catch (error) {
     if (errorBox && errorBox.isConnected) errorBox.textContent = error.message;

@@ -1,9 +1,10 @@
 import { createClient } from "@supabase/supabase-js";
 import { seedState, applyCommand, person } from "./domain.js";
+import { SUPABASE_URL, SUPABASE_KEY } from "./config.js";
 const KEY = "hofzeit-demo-v1",
   ACTOR = "hofzeit-demo-person";
-const url = import.meta.env.VITE_SUPABASE_URL,
-  key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+const url = SUPABASE_URL,
+  key = SUPABASE_KEY;
 export const configured = !!(url && key);
 export const client = configured
   ? createClient(url, key, {
@@ -39,34 +40,21 @@ function loadDemo() {
 export async function initialize(notify) {
   onChange = notify;
   if (client) {
-    client.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_OUT" && mode === "live") {
+    client.auth.onAuthStateChange((event) => {
+      if (
+        event === "SIGNED_OUT" &&
+        (mode === "live" || mode === "pin-change")
+      ) {
         mode = "welcome";
         actor = null;
         state = null;
         onChange();
       }
-      if (event === "PASSWORD_RECOVERY") {
-        mode = "recovery";
-        onChange();
-      }
-      // Avoid async Supabase operations inside the auth callback.
-      if (session && event === "SIGNED_IN" && mode === "welcome")
-        setTimeout(
-          () =>
-            refresh()
-              .then(onChange)
-              .catch((e) => onChange(e)),
-          0,
-        );
     });
     const {
       data: { session },
     } = await client.auth.getSession();
-    if (session && mode !== "recovery") {
-      mode = "live";
-      await refresh();
-    }
+    if (session) await loadAccess();
   }
   window.addEventListener("storage", (e) => {
     if (mode === "demo" && e.key === KEY) {
@@ -103,7 +91,7 @@ export function resetDemo() {
   onChange();
 }
 export async function leave() {
-  if (mode === "live") {
+  if (mode === "live" || mode === "pin-change") {
     const { error } = await client.auth.signOut({ scope: "local" });
     if (error) throw error;
   }
@@ -112,22 +100,63 @@ export async function leave() {
   state = null;
   onChange();
 }
-export async function login(email, password) {
-  if (!client)
-    throw new Error(
-      "Der gemeinsame Familienzugang ist noch nicht eingerichtet.",
-    );
-  const { error } = await client.auth.signInWithPassword({ email, password });
-  if (error)
-    throw new Error(
-      "Anmeldung fehlgeschlagen. Bitte E-Mail und Passwort prüfen.",
-    );
+async function accessCall(body) {
+  const { data, error } = await client.functions.invoke("hofzeit-access", {
+    body,
+  });
+  if (error) {
+    let message =
+      "Der Zugang konnte nicht geladen werden. Bitte Verbindung prüfen.";
+    try {
+      const response = await error.context.json();
+      if (response.error) message = response.error;
+    } catch {}
+    throw new Error(message);
+  }
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
+async function loadAccess() {
+  const { data, error } = await client.rpc("hofzeit_pin_status");
+  if (error) {
+    await client.auth.signOut({ scope: "local" });
+    throw new Error("Bitte mit Name und PIN neu anmelden.");
+  }
+  actor = data.actor;
+  state = null;
+  if (data.needsPinChange) {
+    mode = "pin-change";
+    onChange();
+    return;
+  }
   mode = "live";
   await refresh();
   onChange();
 }
+export async function login(name, pin) {
+  if (!client)
+    throw new Error("Der Familienzugang ist noch nicht eingerichtet.");
+  const result = await accessCall({ action: "login", name, pin });
+  const { error } = await client.auth.setSession({
+    access_token: result.session.access_token,
+    refresh_token: result.session.refresh_token,
+  });
+  if (error) throw new Error("Anmeldung konnte nicht gespeichert werden.");
+  await loadAccess();
+}
+export async function setPin(pin) {
+  if (!/^\d{6,12}$/.test(pin))
+    throw new Error("Bitte 6 bis 12 Ziffern eingeben.");
+  const result = await accessCall({ action: "set-pin", pin });
+  const { error } = await client.auth.setSession({
+    access_token: result.session.access_token,
+    refresh_token: result.session.refresh_token,
+  });
+  if (error) throw new Error("PIN geändert. Bitte erneut anmelden.");
+  await loadAccess();
+}
 export async function refresh() {
-  if (!client || mode === "demo" || mode === "recovery") return;
+  if (!client || mode === "demo" || mode === "pin-change") return;
   if (refreshing) return refreshing;
   refreshing = (async () => {
     const { data, error } = await client.rpc("hofzeit_snapshot");
