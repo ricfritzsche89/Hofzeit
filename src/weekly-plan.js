@@ -9,6 +9,13 @@ export const WEEK_MEMBER_ORDER = [
   "faye",
 ];
 
+export function compactEventLabel(title) {
+  const task = String(title || "").match(/^(holz|laub|schnee|einkauf)\b/i);
+  return task
+    ? task[1][0].toUpperCase() + task[1].slice(1).toLowerCase()
+    : title;
+}
+
 // A blank calendar is not a promise of availability. Only school has a stated
 // Monday–Friday baseline; actual holidays and days off override that baseline.
 export function personDay(state, visibleEvents, memberId, date) {
@@ -18,6 +25,11 @@ export function personDay(state, visibleEvents, memberId, date) {
       e.people.includes(memberId) &&
       e.review !== "rejected" &&
       e.status !== "cancelled" &&
+      !(
+        e.type === "action" &&
+        e.creator !== memberId &&
+        e.replies[memberId]?.answer === "no"
+      ) &&
       e.type !== "waste" &&
       onDay(e, date),
   );
@@ -40,9 +52,13 @@ export function personDay(state, visibleEvents, memberId, date) {
           ? "Nicht da"
           : kind === "school-free"
             ? "Schulfrei"
-            : kind === "proposal"
-              ? "Anfrage"
-              : e.title,
+            : e.title,
+      badgeLabel:
+        kind === "absence"
+          ? "Nicht da"
+          : kind === "school-free"
+            ? "Schulfrei"
+            : compactEventLabel(e.title),
       event: e,
       priority: pending
         ? 5
@@ -86,8 +102,22 @@ export function personDay(state, visibleEvents, memberId, date) {
   }
   entries.sort((a, b) => a.priority - b.priority);
   const primary = entries[0];
+  // Night work from the previous evening and the next night are both in the
+  // details, but an identical shift name needs only one badge in this day.
+  const badges = entries.filter(
+    (row) =>
+      !(
+        row.shift &&
+        row.continuing &&
+        entries.some(
+          (other) =>
+            other.shift && !other.continuing && other.label === row.label,
+        )
+      ),
+  );
   return {
     entries,
+    badges,
     primary,
     extra: Math.max(0, entries.length - 1),
     empty: !entries.length,

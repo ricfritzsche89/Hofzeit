@@ -1,5 +1,7 @@
 import "./style.css";
+import { pendingInvitations } from "./event-state.js";
 import "./week-style.css";
+import "./day-badges.css";
 import { personDay, WEEK_MEMBER_ORDER } from "./weekly-plan.js";
 import * as db from "./store.js";
 import {
@@ -102,16 +104,7 @@ let route = location.hash.slice(1) || "overview",
   dialogType = null;
 let importedWaste = [];
 const events = () => visibleEvents(db.state, db.actor);
-const myPending = () =>
-  events().filter(
-    (e) =>
-      e.type === "action" &&
-      e.review === "approved" &&
-      e.status !== "cancelled" &&
-      e.people.includes(db.actor) &&
-      !e.replies[db.actor]?.answer &&
-      e.end >= new Date().toISOString(),
-  );
+const myPending = () => pendingInvitations(db.state, db.actor);
 const reviews = () =>
   isParent(db.actor)
     ? db.state.events.filter((e) => e.review === "pending")
@@ -140,10 +133,12 @@ function status(e) {
 }
 function replySummary(e) {
   if (e.type !== "action") return names(e.people);
+  if (e.status === "cancelled")
+    return "Aktion abgesagt · keine Antwort mehr nötig";
   return e.people
     .map(
       (id) =>
-        `${person(id).name}: ${answerNames[e.replies[id]?.answer] || "Antwort fehlt"}`,
+        `${person(id).name}: ${id === e.creator ? "Organisiert" : answerNames[e.replies[id]?.answer] || "Antwort fehlt"}`,
     )
     .join(" · ");
 }
@@ -187,7 +182,7 @@ function header(welcome = false) {
 function compactInvitations() {
   const pending = myPending(),
     first = pending[0];
-  return `${reviews().length ? `<div class="attention-line"><strong>${reviews().length} ${reviews().length === 1 ? "Kindervorschlag wartet" : "Kindervorschläge warten"}</strong><a href="#approvals">Freigeben / prüfen</a></div>` : ""}${first ? `<article class="answer-strip"><div class="answer-strip-title"><div><strong>Deine Antwort fehlt${pending.length > 1 ? ` · ${pending.length} Anfragen` : ""}</strong><p>${esc(person(first.creator).name)}: ${esc(first.title)} · ${esc(fmtDay(first.start, { weekday: "short" }))}, ${fmtTime(first.start)} Uhr</p></div>${btn("Details", "event", first.id, "small outline")}</div><div class="answer-strip-buttons">${btn("Zusagen", "quick-yes", first.id, "small")}${btn("Vielleicht", "quick-maybe", first.id, "small secondary")}${btn("Absagen", "quick-no", first.id, "small secondary")}</div>${pending.length > 1 ? btn("Weitere Anfragen", "inbox", "", "small outline") : ""}</article>` : ""}`;
+  return `${reviews().length ? `<div class="attention-line"><strong>${reviews().length} ${reviews().length === 1 ? "Kindervorschlag wartet" : "Kindervorschläge warten"}</strong><a href="#approvals">Freigeben / prüfen</a></div>` : ""}${first ? `<article class="answer-strip"><div class="answer-strip-title"><div><strong>Deine Antwort fehlt${pending.length > 1 ? ` · ${pending.length} Anfragen` : ""}</strong><p>${esc(person(first.creator).name)}: ${esc(first.title)} · ${esc(fmtDay(first.start, { weekday: "short" }))}, ${fmtTime(first.start)} Uhr</p></div>${btn("Details", "event", first.id, "small outline")}</div><div class="answer-strip-buttons">${btn("Zusagen", "quick-yes", first.id, "small")}${btn("Vielleicht", "quick-maybe", first.id, "small secondary")}${btn("Nicht dabei", "quick-no", first.id, "small secondary")}</div>${pending.length > 1 ? btn("Weitere Anfragen", "inbox", "", "small outline") : ""}</article>` : ""}`;
 }
 function weekRange() {
   return `${fmtDay(overviewWeek)} – ${fmtDay(addDays(overviewWeek, 6), { year: "numeric" })}`;
@@ -220,7 +215,7 @@ function weekTable(filtered = false) {
                     `${r.label}${r.time ? " " + r.time : ""}${r.event ? " · " + r.event.title : ""}`,
                 )
                 .join("; ") || "Nichts eingetragen";
-            return `<td class="${date === dayKey() ? "current-day" : ""}"><button class="week-entry ${p ? "week-" + p.kind : "week-empty"}" data-action="week-person" data-id="${id}|${date}" aria-label="${esc(person(id).name)}, ${esc(fmtDay(date, { weekday: "long" }))}: ${esc(description)}"><span class="week-entry-label">${p ? esc(p.label).replace("Schulfrei", "Schul&shy;frei") : "–"}</span>${p?.time ? `<span class="week-entry-time ${p.continuing ? "continuing" : ""}">${esc(p.time)}</span>` : ""}${data.extra ? `<span class="week-extra" aria-hidden="true">+${data.extra}</span>` : ""}</button></td>`;
+            return `<td class="${date === dayKey() ? "current-day" : ""}"><button class="week-entry week-entry-stack ${data.badges.length > 1 ? "has-many" : ""}" data-action="week-person" data-id="${id}|${date}" aria-label="${esc(person(id).name)}, ${esc(fmtDay(date, { weekday: "long" }))}: ${esc(description)}">${data.badges.length ? data.badges.map((row) => `<span class="week-badge week-${row.kind}"><span class="week-entry-label">${esc(row.badgeLabel || row.label).replace("Schulfrei", "Schul&shy;frei")}</span>${row.time ? `<span class="week-entry-time ${row.continuing ? "continuing" : ""}">${esc(row.time)}</span>` : ""}</span>`).join("") : '<span class="week-entry-label week-empty">–</span>'}</button></td>`;
           })
           .join("")}</tr>`,
     )
@@ -430,6 +425,16 @@ function closeDialog() {
   modal.close();
   dialogType = null;
 }
+function organizerControls(e) {
+  if (
+    e.creator !== db.actor ||
+    isChild(db.actor) ||
+    e.type !== "action" ||
+    e.review !== "approved"
+  )
+    return "";
+  return `<section class="organizer-controls"><strong>Du organisierst diese Aktion.</strong><p>${e.status === "cancelled" ? "Die Aktion ist für alle abgesagt." : "Hier entscheidest du, ob die Aktion für alle stattfindet."}</p><div class="split-actions">${e.status === "proposal" ? btn("Aktion bestätigen", "confirm-event", e.id) : ""}${e.status !== "cancelled" ? btn("Aktion für alle absagen", "cancel-event", e.id, "danger") : btn("Wieder als Vorschlag öffnen", "reopen-event", e.id, "outline")}</div></section>`;
+}
 function eventDialog(id) {
   const e = events().find((x) => x.id === id);
   if (!e) {
@@ -440,6 +445,7 @@ function eventDialog(id) {
       e.creator === db.actor || (isParent(db.actor) && isChild(e.creator)),
     invited =
       e.people.includes(db.actor) &&
+      e.creator !== db.actor &&
       e.type === "action" &&
       e.review === "approved" &&
       e.status !== "cancelled";
@@ -447,16 +453,16 @@ function eventDialog(id) {
     current = e.replies[db.actor] || {};
   openDialog(
     esc(e.title),
-    `${status(e)}<div class="detail-line">${icon("calendar")}<span>${esc(when(e))}</span></div><div class="detail-line">${icon("people")}<span>${e.type === "action" ? "Eingeladen:" : "Betrifft:"} ${esc(names(e.people))}</span></div><p class="hint">${typeNames[e.type]} · erstellt von ${person(e.creator).name}</p>${e.description ? `<p class="detail-description">${esc(e.description)}</p>` : ""}${e.review === "pending" ? '<div class="help warning">Dieser Vorschlag ist noch nicht für die Familie freigegeben.</div>' : ""}${collisions.length ? `<div class="help warning"><strong>Es gibt Überschneidungen:</strong><ul>${collisions.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>Die betroffenen Personen entscheiden selbst, ob sie teilnehmen können.</div>` : ""}${invited ? `<div class="divider"></div><h3>Deine Antwort</h3><p class="hint">${current.seen ? "Als gesehen markiert." : "Noch nicht als gesehen markiert."} Gesehen bedeutet keine Zusage.</p>${!current.seen ? btn("Als gesehen markieren", "seen", id, "small outline") : ""}<label class="field">Kommentar (optional)<textarea id="reply-note" maxlength="500" placeholder="Zum Beispiel: Ich kann erst ab 11 Uhr.">${esc(current.note || "")}</textarea></label><div class="response-buttons">${["yes", "maybe", "no"].map((a, i) => btn([icon("check") + "Zusagen", icon("maybe") + "Vielleicht", icon("close") + "Absagen"][i], "reply-" + a, id, current.answer === a ? "selected" : "secondary")).join("")}</div>` : ""}${
+    `${status(e)}<div class="detail-line">${icon("calendar")}<span>${esc(when(e))}</span></div><div class="detail-line">${icon("people")}<span>${e.type === "action" ? "Eingeladen:" : "Betrifft:"} ${esc(names(e.people))}</span></div><p class="hint">${typeNames[e.type]} · erstellt von ${person(e.creator).name}</p>${organizerControls(e)}${e.description ? `<p class="detail-description">${esc(e.description)}</p>` : ""}${e.review === "pending" ? '<div class="help warning">Dieser Vorschlag ist noch nicht für die Familie freigegeben.</div>' : ""}${collisions.length ? `<div class="help warning"><strong>Es gibt Überschneidungen:</strong><ul>${collisions.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>Die betroffenen Personen entscheiden selbst, ob sie teilnehmen können.</div>` : ""}${invited ? `<div class="divider"></div><h3>Deine Antwort</h3><p class="hint">${current.seen ? "Als gesehen markiert." : "Noch nicht als gesehen markiert."} Gesehen bedeutet keine Zusage.</p>${!current.seen ? btn("Als gesehen markieren", "seen", id, "small outline") : ""}<label class="field">Kommentar (optional)<textarea id="reply-note" maxlength="500" placeholder="Zum Beispiel: Ich kann erst ab 11 Uhr.">${esc(current.note || "")}</textarea></label><div class="response-buttons">${["yes", "maybe", "no"].map((a, i) => btn([icon("check") + "Zusagen", icon("maybe") + "Vielleicht", icon("close") + "Nicht dabei"][i], "reply-" + a, id, current.answer === a ? "selected" : "secondary")).join("")}</div>` : ""}${
       e.type === "action"
         ? `<div class="divider"></div><h3>Rückmeldungen</h3>${e.people
             .map((id) => {
               const r = e.replies[id] || {};
-              return `<div class="reply-row">${avatar(id)}<div><strong>${person(id).name}</strong>${r.note ? `<p class="note">${esc(r.note)}</p>` : ""}</div><div class="reply-status">${answerNames[r.answer] || "Antwort fehlt"}<small>${r.seen ? "Gesehen" : "Noch nicht gesehen"}</small></div></div>`;
+              return `<div class="reply-row">${avatar(id)}<div><strong>${person(id).name}</strong>${r.note ? `<p class="note">${esc(r.note)}</p>` : ""}</div><div class="reply-status">${id === e.creator ? "Organisiert" : answerNames[r.answer] || "Antwort fehlt"}<small>${id === e.creator ? "Erstellt die Aktion" : r.seen ? "Gesehen" : "Noch nicht gesehen"}</small></div></div>`;
             })
             .join("")}`
         : ""
-    }${e.creator === db.actor && !isChild(db.actor) && e.type === "action" && e.review === "approved" ? `<div class="divider"></div><h3>Findet die Aktion statt?</h3><p class="hint">Du entscheidest anhand der Rückmeldungen. Eine einzelne Absage sagt die Aktion nicht automatisch ab.</p><div class="split-actions">${e.status !== "confirmed" ? btn("Termin bestätigen", "confirm-event", id) : ""}${e.status !== "cancelled" ? btn("Aktion absagen", "cancel-event", id, "danger") : btn("Wieder als Vorschlag öffnen", "reopen-event", id, "outline")}</div>` : ""}${isParent(db.actor) && e.review === "pending" ? `<div class="split-actions">${btn("Freigeben", "approve", id)}${btn("Nicht freigeben", "reject", id, "outline")}</div>` : ""}${canEdit ? `<div class="modal-actions">${btn("Bearbeiten", "edit-event", id, "outline")}${btn("Löschen", "delete-event", id, "danger")}</div>` : ""}`,
+    }${isParent(db.actor) && e.review === "pending" ? `<div class="split-actions">${btn("Freigeben", "approve", id)}${btn("Nicht freigeben", "reject", id, "outline")}</div>` : ""}${canEdit ? `<div class="modal-actions">${btn("Bearbeiten", "edit-event", id, "outline")}${btn("Löschen", "delete-event", id, "danger")}</div>` : ""}`,
     "event:" + id,
   );
 }
@@ -640,9 +646,12 @@ async function handleAction(action, id, el) {
   if (action.startsWith("quick-") || action.startsWith("reply-")) {
     const answer = action.replace("quick-", "").replace("reply-", "");
     const note = document.querySelector("#reply-note")?.value || "";
+    const ownCancellation =
+      answer === "no" &&
+      events().find((e) => e.id === id)?.creator === db.actor;
     await mutate(
-      "event.reply",
-      { id, answer, note },
+      ownCancellation ? "event.status" : "event.reply",
+      ownCancellation ? { id, status: "cancelled" } : { id, answer, note },
       "Deine Antwort ist gespeichert.",
     );
     return;
